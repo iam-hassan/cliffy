@@ -1,25 +1,67 @@
+import { BaseCommand } from '../../lib/base-command.ts';
 import { Command } from '../../lib/command.ts';
 import { assertEquals } from '../lib/assert.ts';
 
+interface IStats {
+    context: null | BaseCommand,
+    options: any,
+    args: any
+}
+
+function createStats(): IStats {
+    return {
+        context: null,
+        options: null,
+        args: null
+    };
+}
+
 Deno.test( 'command optionAction action', async () => {
 
-    let actionOptions!: any;
-    let actionArgs!: string[];
+    const stats: IStats = createStats();
 
     const cmd = new Command()
         .throwErrors()
-        .arguments( '[argument]' )
-        .option( '-a, --action <action:string>', 'action ...', {
-            action: ( options: any, ...args: string[] ) => {
-                actionOptions = options;
-                actionArgs = args;
+        .arguments( '[beep:string]' )
+        .option( '-f, --foo [value:string]', 'action ...', {
+            action: function ( options, ...args ) {
+                stats.context = this;
+                stats.options = options;
+                stats.args = args;
             }
         } );
 
-    const { options, args } = await cmd.parse( [ '-a', 'my-action', 'arg' ] );
+    const { options, args } = await cmd.parse( [ '--foo', 'bar', 'beep' ] );
 
-    assertEquals( options, { action: 'my-action' } );
-    assertEquals( actionOptions, { action: 'my-action' } );
-    assertEquals( actionArgs, [ 'arg' ] );
-    assertEquals( args, [ 'arg' ] );
+    assertEquals( stats.context, cmd );
+    assertEquals( stats.options, { foo: 'bar' } );
+    assertEquals( stats.args, [ 'beep' ] );
+    assertEquals( stats.options, options );
+    assertEquals( stats.args, args );
+} );
+
+Deno.test( 'command optionAction action', async () => {
+
+    const stats: IStats = createStats();
+    let subCmd: Command;
+
+    const cmd = new Command()
+        .throwErrors()
+        .command( 'foo', subCmd = new Command()
+            .arguments( '[beep:string]' )
+            .option( '-b, --bar [value:string]', 'action ...', {
+                action: function ( options, ...args ) {
+                    stats.context = this;
+                    stats.options = options;
+                    stats.args = args;
+                }
+            } ) );
+
+    const { options, args } = await cmd.parse( [ 'foo', '--bar', 'baz', 'beep' ] );
+
+    assertEquals( stats.context, subCmd );
+    assertEquals( stats.options, { bar: 'baz' } );
+    assertEquals( stats.args, [ 'beep' ] );
+    assertEquals( stats.options, options );
+    assertEquals( stats.args, args );
 } );
