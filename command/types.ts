@@ -5,14 +5,14 @@ import type {
   ArgumentValue,
   BaseFlagOptions,
   DefaultValue,
-  TypeHandler as FlagTypeHandler,
+  TypeHandler,
   ValueHandler,
 } from "../flags/types.ts";
-import type { Type } from "./type.ts";
 import type { Command } from "./command.ts";
 import type { HelpOptions } from "./help/_help_generator.ts";
+import type { Type } from "./type.ts";
 
-export type { ArgumentValue, DefaultValue };
+export type { ArgumentValue, DefaultValue, TypeHandler };
 
 type Merge<T, V> = T extends void ? V : V extends void ? T : T & V;
 
@@ -27,6 +27,18 @@ export type MapTypes<T> = T extends Record<string, unknown> | Array<unknown>
 /* COMMAND TYPES */
 
 /** Description handler. */
+export type Description<
+  O extends Record<string, any> | void = any,
+  A extends Array<unknown> = O extends number ? any : [],
+  G extends Record<string, any> | void = O extends number ? any : void,
+  PG extends Record<string, any> | void = O extends number ? any : void,
+  CT extends Record<string, any> | void = O extends number ? any : void,
+  GT extends Record<string, any> | void = O extends number ? any : void,
+  PT extends Record<string, any> | void = O extends number ? any : void,
+  P extends Command<any> | undefined = O extends number ? any : undefined,
+> = string | DescriptionHandler<O, A, G, PG, CT, GT, PT, P>;
+
+/** Description handler. */
 export type DescriptionHandler<
   O extends Record<string, any> | void = any,
   A extends Array<unknown> = O extends number ? any : [],
@@ -36,7 +48,7 @@ export type DescriptionHandler<
   GT extends Record<string, any> | void = O extends number ? any : void,
   PT extends Record<string, any> | void = O extends number ? any : void,
   P extends Command<any> | undefined = O extends number ? any : undefined,
-> = string | ((this: Command<PG, PT, O, A, G, CT, GT, P>) => string);
+> = (this: Command<PG, PT, O, A, G, CT, GT, P>) => string;
 
 /** Action handler for commands and options. */
 export type ActionHandler<
@@ -97,6 +109,7 @@ export interface GlobalOptionOptions<
   hidden?: boolean;
   action?: ActionHandler<O, A, G, PG, CT, GT, PT, P>;
   prepend?: boolean;
+  value?: OptionValueHandler;
   separator?: string;
 }
 
@@ -139,7 +152,9 @@ export type OptionValueHandler<TValue = any, TReturn = TValue> = ValueHandler<
 
 /* ENV VARS TYPES */
 
-export type EnvVarValueHandler<T = any, V = unknown> = (val: T) => V;
+export type EnvVarValueHandler<TValue = any, TReturn = TValue> = (
+  val: TValue,
+) => TReturn;
 
 /** Environment variable options */
 export interface GlobalEnvVarOptions {
@@ -178,11 +193,6 @@ export interface TypeDef<TType extends string = string, TReturn = unknown>
   name: string;
   handler: TypeOrTypeHandler<TType, TReturn>;
 }
-
-export type TypeHandler<TType extends string, TReturn> = FlagTypeHandler<
-  TType,
-  TReturn
->;
 
 export type TypeOrTypeHandler<TType extends string, TReturn> =
   | Type<TType, TReturn>
