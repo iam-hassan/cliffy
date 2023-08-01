@@ -7,25 +7,24 @@ import {
   type Versions,
 } from "../provider.ts";
 import { AssetNotFoundError } from "../asset-not-found-error.ts";
-import { getEnv } from "@cliffy/internal/runtime/get-env";
+import {
+  type AssetResolver,
+  type BinaryNameResolver,
+  resolveAssetName,
+  resolveBinaryName,
+} from "../asset.ts";
+import { resolveToken, type TokenResolver } from "../token.ts";
 import { hasPermission } from "@cliffy/internal/runtime/has-permission";
 import { bold, brightBlue } from "@std/fmt/colors";
 
 /** Resolves the token used to authenticate github api requests. */
-export type GithubTokenResolver = () =>
-  | string
-  | undefined
-  | Promise<
-    string | undefined
-  >;
+export type GithubTokenResolver = TokenResolver;
 
 /**
  * Resolves the release asset filename for a build target, either as a
  * `os-arch` -> filename map or a function.
  */
-export type GithubAssetResolver =
-  | Record<`${string}-${string}`, string>
-  | ((context: BinaryUpgradeContext) => string);
+export type GithubAssetResolver = AssetResolver;
 
 export interface GithubProviderOptions extends ProviderOptions {
   repository: string;
@@ -41,7 +40,7 @@ export interface GithubProviderOptions extends ProviderOptions {
    */
   asset?: GithubAssetResolver;
   /** Binary to extract from an archive asset. Defaults to the cli name. */
-  binaryName?: string | ((context: BinaryUpgradeContext) => string);
+  binaryName?: BinaryNameResolver;
   /** Custom extractor(s) for archive formats that aren't handled built-in. */
   extract?: Extract;
   /** Default install location for the downloaded binary. */
@@ -62,9 +61,7 @@ export class GithubProvider extends Provider {
   private readonly listBranches?: boolean;
   private readonly githubToken?: string | GithubTokenResolver;
   private readonly asset?: GithubAssetResolver;
-  private readonly binaryName?:
-    | string
-    | ((context: BinaryUpgradeContext) => string);
+  private readonly binaryName?: BinaryNameResolver;
   private readonly extract?: Extract;
   private readonly binaryLocation?: string;
 
@@ -155,7 +152,7 @@ export class GithubProvider extends Provider {
   override async getBinaryAsset(
     context: BinaryUpgradeContext,
   ): Promise<BinaryAsset> {
-    const assetName = this.resolveAssetName(context);
+    const assetName = resolveAssetName(this.asset, context);
     const release = await this.gitFetch<GithubRelease>(
       `releases/tags/${context.version}`,
     );
@@ -185,40 +182,13 @@ export class GithubProvider extends Provider {
       url: releaseAsset.url,
       name: assetName,
       headers,
-      binaryName: this.resolveBinaryName(context),
+      binaryName: resolveBinaryName(this.binaryName, context),
       extract: this.extract,
     };
   }
 
-  private resolveAssetName(context: BinaryUpgradeContext): string {
-    if (typeof this.asset === "function") {
-      return this.asset(context);
-    }
-    const key = `${context.os}-${context.arch}` as const;
-    const assetName = this.asset?.[key];
-    if (!assetName) {
-      throw new AssetNotFoundError(
-        `No release asset configured for target "${key}".` +
-          (this.asset
-            ? ` Configured targets: ${Object.keys(this.asset).join(", ")}`
-            : ""),
-      );
-    }
-    return assetName;
-  }
-
-  private resolveBinaryName(context: BinaryUpgradeContext): string {
-    const binaryName = typeof this.binaryName === "function"
-      ? this.binaryName(context)
-      : this.binaryName;
-    return binaryName ?? context.name;
-  }
-
-  private async getToken(): Promise<string | undefined> {
-    const explicit = typeof this.githubToken === "function"
-      ? await this.githubToken()
-      : this.githubToken;
-    return explicit ?? safeGetEnv("GITHUB_TOKEN") ?? safeGetEnv("GH_TOKEN");
+  private getToken(): Promise<string | undefined> {
+    return resolveToken(this.githubToken, ["GITHUB_TOKEN", "GH_TOKEN"]);
   }
 
   private async getRefs(): Promise<{
@@ -296,12 +266,4 @@ interface GithubRelease {
 interface GithubBranch {
   name: string;
   protected: boolean;
-}
-
-function safeGetEnv(name: string): string | undefined {
-  try {
-    return getEnv(name);
-  } catch {
-    return undefined;
-  }
 }
