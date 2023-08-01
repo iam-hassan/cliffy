@@ -1,7 +1,7 @@
 // deno-lint-ignore-file no-explicit-any
 
 /**
- * Checks if colors are enabled.
+ * Checks if colors are disabled.
  *
  * @internal
  */
@@ -12,8 +12,8 @@ export function getNoColor(): boolean {
   if (Deno) {
     return Deno.noColor;
   } else if (process) {
-    return process?.env.NO_COLOR === "1" ||
-      process?.env.NODE_DISABLE_COLORS === "1";
+    return Boolean(process?.env.NO_COLOR) ||
+      Boolean(process?.env.NODE_DISABLE_COLORS);
   }
 
   throw new Error("unsupported runtime");
