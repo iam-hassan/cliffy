@@ -1,3 +1,8 @@
+<!-- imported-from-upstream -->
+**Originally created by [@c4spar](https://github.com/c4spar) in [c4spar/cliffy](https://github.com/c4spar/cliffy).** Imported under the **MIT** license with the original commit history, license, and credits preserved.
+
+---
+
 <img src="logo.png" style="width: 100%" alt="Cliffy" />
 
 [![JSR Scope](https://jsr.io/badges/@cliffy)](https://jsr.io/@cliffy)
